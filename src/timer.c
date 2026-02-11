@@ -13,6 +13,10 @@ typedef struct {
   int co_ref;
 } sleep_ctx_t;
 
+static void lunet_sleep_close_cb(uv_handle_t *handle) {
+  free(handle->data);
+}
+
 static void lunet_sleep_cb(uv_timer_t *timer) {
   sleep_ctx_t *ctx = (sleep_ctx_t *)timer->data;
   lua_State *L = ctx->L;
@@ -24,6 +28,8 @@ static void lunet_sleep_cb(uv_timer_t *timer) {
   if (lua_isthread(L, -1) == 0) {
     lua_pop(L, 1);  // pop invalid coroutine
     fprintf(stderr, "[lunet] Invalid coroutine reference in sleep_cb\n");
+    uv_timer_stop(timer);
+    uv_close((uv_handle_t *)timer, lunet_sleep_close_cb);
     return;
   }
   // resume coroutine
@@ -31,6 +37,9 @@ static void lunet_sleep_cb(uv_timer_t *timer) {
   lua_pop(L, 1);
 
   int status = lua_resume(co, 0);
+  if (status != LUA_YIELD) {
+    lunet_co_unanchor(co);
+  }
   if (status != LUA_OK && status != LUA_YIELD) {
     const char *err = lua_tostring(co, -1);
     if (err) {
@@ -38,6 +47,9 @@ static void lunet_sleep_cb(uv_timer_t *timer) {
     }
     lua_pop(co, 1);  // pop error message
   }
+
+  uv_timer_stop(timer);
+  uv_close((uv_handle_t *)timer, lunet_sleep_close_cb);
 }
 // sleep for ms milliseconds
 int lunet_sleep(lua_State *co) {

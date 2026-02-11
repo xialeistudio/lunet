@@ -46,6 +46,7 @@ typedef struct {
 
 static void lunet_close_cb(uv_handle_t *handle) {
   tcp_ctx_t *ctx = (tcp_ctx_t *)handle->data;
+  handle->data = NULL;
   if (ctx) {
     if (ctx->type == TCP_SERVER) {
       queue_destroy(ctx->server.pending_accepts);
@@ -57,6 +58,12 @@ static void lunet_close_cb(uv_handle_t *handle) {
 static void lunet_write_cb(uv_write_t *req, int status) {
   write_req_t *write_req = (write_req_t *)req;
   tcp_ctx_t *ctx = write_req->ctx;
+
+  if (!ctx) {
+    if (write_req->data) free(write_req->data);
+    free(write_req);
+    return;
+  }
 
   if (ctx->client.write_ref != LUA_NOREF) {
     lua_State *co = ctx->co;
@@ -75,6 +82,9 @@ static void lunet_write_cb(uv_write_t *req, int status) {
       }
 
       int resume_status = lua_resume(waiting_co, 1);
+      if (resume_status != LUA_YIELD) {
+        lunet_co_unanchor(waiting_co);
+      }
       if (resume_status != LUA_OK && resume_status != LUA_YIELD) {
         const char *err = lua_tostring(waiting_co, -1);
         if (err) {
@@ -98,6 +108,11 @@ static void alloc_buffer(uv_handle_t *handle, size_t suggested_size, uv_buf_t *b
 
 static void lunet_read_cb(uv_stream_t *stream, ssize_t nread, const uv_buf_t *buf) {
   tcp_ctx_t *ctx = (tcp_ctx_t *)stream->data;
+
+  if (!ctx) {
+    if (buf->base) free(buf->base);
+    return;
+  }
 
   uv_read_stop(stream);
 
@@ -123,6 +138,9 @@ static void lunet_read_cb(uv_stream_t *stream, ssize_t nread, const uv_buf_t *bu
       }
 
       int resume_status = lua_resume(waiting_co, 2);
+      if (resume_status != LUA_YIELD) {
+        lunet_co_unanchor(waiting_co);
+      }
       if (resume_status != LUA_OK && resume_status != LUA_YIELD) {
         const char *err = lua_tostring(waiting_co, -1);
         if (err) {
@@ -156,6 +174,9 @@ static void lunet_listen_cb(uv_stream_t *server, int status) {
         lua_pushstring(waiting_co, uv_strerror(status));
 
         int resume_status = lua_resume(waiting_co, 2);
+        if (resume_status != LUA_YIELD) {
+          lunet_co_unanchor(waiting_co);
+        }
         if (resume_status != LUA_OK && resume_status != LUA_YIELD) {
           const char *err = lua_tostring(waiting_co, -1);
           if (err) {
@@ -205,6 +226,9 @@ static void lunet_listen_cb(uv_stream_t *server, int status) {
       lua_pushnil(waiting_co);
 
       int resume_status = lua_resume(waiting_co, 2);
+      if (resume_status != LUA_YIELD) {
+        lunet_co_unanchor(waiting_co);
+      }
       if (resume_status != LUA_OK && resume_status != LUA_YIELD) {
         const char *err = lua_tostring(waiting_co, -1);
         if (err) {
@@ -537,6 +561,9 @@ static void lunet_connect_cb(uv_connect_t *req, int status) {
   }
 
   int resume_status = lua_resume(co, 2);
+  if (resume_status != LUA_YIELD) {
+    lunet_co_unanchor(co);
+  }
   if (resume_status != LUA_OK && resume_status != LUA_YIELD) {
     const char *err = lua_tostring(co, -1);
     if (err) {
