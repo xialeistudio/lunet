@@ -39,7 +39,10 @@ static void lunet_fs_open_cb(uv_fs_t *req) {
     lua_pushstring(co, uv_strerror((int)req->result));
   }
 
-  lua_resume(co, 2);
+  int status = lua_resume(co, 2);
+  if (status != LUA_YIELD) {
+    lunet_co_unanchor(co);
+  }
 
 cleanup:
   uv_fs_req_cleanup(req);
@@ -174,7 +177,10 @@ static void lunet_fs_close_cb(uv_fs_t *req) {
     lua_pushstring(co, uv_strerror((int)req->result));
   }
 
-  lua_resume(co, 1);
+  int status = lua_resume(co, 1);
+  if (status != LUA_YIELD) {
+    lunet_co_unanchor(co);
+  }
 
 cleanup:
   uv_fs_req_cleanup(req);
@@ -294,7 +300,10 @@ static void lunet_fs_stat_cb(uv_fs_t *req) {
     lua_pushstring(co, uv_strerror((int)req->result));
   }
 
-  lua_resume(co, 2);
+  int resume_status = lua_resume(co, 2);
+  if (resume_status != LUA_YIELD) {
+    lunet_co_unanchor(co);
+  }
 
 cleanup:
   uv_fs_req_cleanup(req);
@@ -370,7 +379,12 @@ static void lunet_fs_read_cb(uv_fs_t *req) {
     lua_pushstring(co, uv_strerror((int)req->result));
   }
 
-  lua_resume(co, 2);
+  {
+    int resume_status = lua_resume(co, 2);
+    if (resume_status != LUA_YIELD) {
+      lunet_co_unanchor(co);
+    }
+  }
 
 cleanup:
   uv_fs_req_cleanup(req);
@@ -458,7 +472,12 @@ static void lunet_fs_write_cb(uv_fs_t *req) {
     lua_pushstring(co, uv_strerror((int)req->result));
   }
 
-  lua_resume(co, 2);
+  {
+    int resume_status = lua_resume(co, 2);
+    if (resume_status != LUA_YIELD) {
+      lunet_co_unanchor(co);
+    }
+  }
 
 cleanup:
   uv_fs_req_cleanup(req);
@@ -579,7 +598,12 @@ static void lunet_fs_scandir_cb(uv_fs_t *req) {
     lua_pushnil(co);
   }
 
-  lua_resume(co, 2);
+  {
+    int resume_status = lua_resume(co, 2);
+    if (resume_status != LUA_YIELD) {
+      lunet_co_unanchor(co);
+    }
+  }
 
 cleanup:
   uv_fs_req_cleanup(req);

@@ -33,6 +33,9 @@ static void lunet_signal_cb(uv_signal_t *handle, int signo) {
   lua_pushnil(co);
 
   int status = lua_resume(co, 2);
+  if (status != LUA_YIELD) {
+    lunet_co_unanchor(co);
+  }
   if (status != LUA_OK && status != LUA_YIELD) {
     const char *err = lua_tostring(co, -1);
     if (err) {

@@ -65,7 +65,12 @@ static void mysql_open_after_cb(uv_work_t* req, int status) {
     lua_pushnil(co);
     lua_pushstring(co, ctx->err);
   }
-  lua_resume(co, 2);
+  {
+    int resume_status = lua_resume(co, 2);
+    if (resume_status != LUA_YIELD) {
+      lunet_co_unanchor(co);
+    }
+  }
   free(ctx);
 }
 
@@ -238,11 +243,21 @@ static void mysql_query_after_cb(uv_work_t* req, int status) {
     ctx->result = NULL;
 
     lua_pushnil(co);
-    lua_resume(co, 2);
+    {
+      int resume_status = lua_resume(co, 2);
+      if (resume_status != LUA_YIELD) {
+        lunet_co_unanchor(co);
+      }
+    }
   } else {
     lua_pushnil(co);
     lua_pushstring(co, ctx->err);
-    lua_resume(co, 2);
+    {
+      int resume_status = lua_resume(co, 2);
+      if (resume_status != LUA_YIELD) {
+        lunet_co_unanchor(co);
+      }
+    }
   }
 
   free(ctx);
@@ -350,7 +365,12 @@ static void mysql_exec_after_cb(uv_work_t* req, int status) {
   if (ctx->err[0] != '\0') {
     lua_pushnil(co);
     lua_pushstring(co, ctx->err);
-    lua_resume(co, 2);
+    {
+      int resume_status = lua_resume(co, 2);
+      if (resume_status != LUA_YIELD) {
+        lunet_co_unanchor(co);
+      }
+    }
   } else {
     lua_newtable(co);
     lua_pushstring(co, "affected_rows");
@@ -360,7 +380,12 @@ static void mysql_exec_after_cb(uv_work_t* req, int status) {
     lua_pushinteger(co, ctx->insert_id);
     lua_settable(co, -3);
     lua_pushnil(co);
-    lua_resume(co, 2);
+    {
+      int resume_status = lua_resume(co, 2);
+      if (resume_status != LUA_YIELD) {
+        lunet_co_unanchor(co);
+      }
+    }
   }
 
   free((void*)ctx->query);
